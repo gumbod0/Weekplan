@@ -1,0 +1,24 @@
+name: Weekplan Quality CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Проверить сроки, лимиты часов и ошибки ввода
+        run: node --test --test-reporter=spec tests/planner.test.js
+      - name: Собрать пример и проверить HTML, JSON и версию исходников
+        if: always()
+        run: |
+          set -e
+          export REVISION="$(git rev-parse HEAD)"
+          node scripts/build.js
+          node scripts/verify.js
