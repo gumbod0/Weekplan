@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import {plan} from '../src/planner.js'
+import {plan, parsePlan} from '../src/planner.js'
 
 const sample = {
   "start": "2027-01-11",
@@ -17,6 +17,21 @@ const sample = {
 const task = (name,due,hours) => ({name,due,hours})
 const base = {start:'2028-02-28', hours:[1,2,0,1,1,1,1], tasks:[]}
 
+test('Импорт сохраняет порядок ввода и игнорирует старые итоги',()=>{
+  const input = {...base,tasks:[task('Б',7,2),task('А',2,3)]}
+  const restored = parsePlan(JSON.stringify({input,output:{scheduled:999},revision:'old'}))
+  assert.deepEqual(restored,input)
+  assert.equal(plan(restored).scheduled,5)
+  assert.deepEqual(parsePlan(JSON.stringify({input:base})),base)
+})
+test('Импорт отклоняет повреждённый файл и ошибки внутри недели',()=>{
+  assert.throws(()=>parsePlan('{'),/JSON/)
+  for(const text of ['null','{}','{"input":[]}',JSON.stringify(sample)])
+    assert.throws(()=>parsePlan(text),/input/)
+  for(const patch of [{start:'2027-02-29'}, {hours:[2]}, {tasks:[null]},
+    {tasks:[task('А',1,1),task('Б',8,3)]}])
+    assert.throws(()=>parsePlan(JSON.stringify({input:{...base,...patch}})),/дату|часов|Задача/)
+})
 test('Демо — поздние часы не закрывают ранний дефицит',()=>{
   const result = plan(sample)
   assert.equal(result.scheduled,12)

@@ -16,13 +16,16 @@ main{display:grid;grid-template-columns:1fr auto;align-items:center;gap:16px}pro
 [aria-invalid="true"]{border-color:#ffbf87;box-shadow:0 0 0 1px #ffbf87}
 #notice{color:#ffbf87;overflow-wrap:anywhere}#notice:empty{display:none}
 .task{display:grid;grid-template-columns:1fr 155px 80px 42px;gap:8px;margin-top:10px}
-.task button,header button{background:transparent;color:#bec8d8;padding:6px}
+#load,.task button,header button{background:transparent;color:#bec8d8;padding:6px}
 footer{margin:24px 0;font-size:13px} @media(max-width:900px){#week{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}
 @media(max-width:560px){.task{grid-template-columns:1fr 66px 40px}.task input:first-child{grid-column:1/-1}main{display:block}}
 </style>
 <header><b>◩　WEEKPLAN</b><label>Начало недели　<input type="date" id="start" min="0001-01-01" max="9999-12-25"></label><button id="reset">Вернуть пример</button></header>
 <h1>Учебная неделя</h1>
-<main><div><div class="row" aria-live="polite"><strong id="summary"></strong><b id="free"></b></div><progress id="bar"></progress></div><button id="save">Скачать план ↓</button></main>
+<main><div><div class="row" aria-live="polite"><strong id="summary"></strong><b id="free"></b></div><progress id="bar"></progress></div><div class="row">
+<button id="load">Открыть JSON</button><input id="file" type="file" accept=".json,application/json" hidden>
+<button id="save">Скачать план ↓</button></div></main>
+<div id="importStatus" role="status"></div>
 <p id="notice" role="status"></p>
 <div id="week"></div>
 <section><div class="row"><h2>Задания</h2><button id="add">＋ Добавить</button></div>
@@ -35,6 +38,7 @@ const seed = /*SEED*/
 const $ = id => document.getElementById(id)
 const colors = ['#93b7ff','#f4ac88','#c8a4ff','#86e5bc']
 let state, output
+let formVersion = 0
 const dayFormat = new Intl.DateTimeFormat('ru', {
   weekday:'short', day:'numeric', month:'short', timeZone:'UTC'
 })
@@ -49,6 +53,8 @@ function updateDates(){
   }
 }
 function render(){
+  formVersion++
+  $('importStatus').textContent = ''
   output = null
   const previous = document.querySelector('[aria-invalid="true"]')
   if(previous){
@@ -117,8 +123,8 @@ function rows(){
   updateDates()
   render()
 }
-function reset(){
-  state = structuredClone(seed.input)
+function showWeek(input){
+  state = input
   $('start').value = state.start
   $('week').replaceChildren()
   state.hours.forEach((h,i)=>{
@@ -138,7 +144,33 @@ $('add').onclick=()=>{
   rows()
   $('tasks').lastElementChild.firstElementChild.select()
 }
+function reset(){ showWeek(structuredClone(seed.input)) }
 $('reset').onclick=reset
+$('load').onclick=()=>$('file').click()
+$('file').onchange=async()=>{
+  const file = $('file').files[0]
+  if(!file) return
+  $('file').value = ''
+  const version = formVersion
+  const status = $('importStatus')
+  $('load').disabled = true
+  status.textContent = 'Читаем файл…'
+  let input
+  try {
+    input = parsePlan(await file.text())
+  } catch(e) {
+    status.textContent = 'План не загружен. ' + (e instanceof DOMException ? 'Не удалось прочитать файл' : e.message)
+    return
+  } finally {
+    $('load').disabled = false
+  }
+  if(version !== formVersion){
+    status.textContent = 'За время загрузки план изменился. Откройте файл ещё раз.'
+    return
+  }
+  showWeek(input)
+  status.textContent = 'План загружен. Расписание пересчитано.'
+}
 $('start').oninput=e=>{state.start=e.target.value;updateDates();render()}
 $('save').onclick=()=>{
   if(!output) return

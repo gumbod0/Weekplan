@@ -7,7 +7,7 @@ const revision = process.env.REVISION || 'local'
 const output = plan(input)
 const seed = JSON.stringify({input, revision}).replaceAll('<', '\\u003c')
 const html = read('src/page.html')
-  .replace('/*PLANNER*/', () => read('src/planner.js').replace('export function plan', 'function plan'))
+  .replace('/*PLANNER*/', () => read('src/planner.js').replace(/^export function /gm, 'function '))
   .replace('/*SEED*/', () => seed)
 mkdirSync('dist', {recursive:true})
 writeFileSync('dist/index.html', html)

@@ -12,6 +12,18 @@ function invalid(field, message) {
   throw Object.assign(new Error(message), {field})
 }
 
+export function parsePlan(text) {
+  let input
+  try { input = JSON.parse(text)?.input }
+  catch { throw Error('Некорректный JSON') }
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    throw Error('В файле нет раздела input с данными недели')
+  // Проверяем всю неделю до замены формы. Сохранённые итоги могут устареть.
+  plan(input)
+  const {start, hours, tasks} = input
+  return {start, hours, tasks: tasks.map(({name, due, hours}) => ({name, due, hours}))}
+}
+
 export function plan({start, hours, tasks}) {
   const dates = weekDates(start)
   if (!dates.length) invalid('start', 'Укажите дату начала недели с 01.01.0001 по 25.12.9999')
