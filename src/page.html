@@ -21,7 +21,7 @@ footer{margin:24px 0;font-size:13px} @media(max-width:900px){#week{grid-template
 </style>
 <header><b>◩　WEEKPLAN</b><label>Начало недели　<input type="date" id="start"></label><button id="reset">Вернуть пример</button></header>
 <h1>Учебная неделя</h1>
-<main><div><strong id="summary"></strong><progress id="bar"></progress></div><button id="save">Скачать план ↓</button></main>
+<main><div><div class="row" aria-live="polite"><strong id="summary"></strong><b id="free"></b></div><progress id="bar"></progress></div><button id="save">Скачать план ↓</button></main>
 <p id="notice" role="status"></p>
 <div id="week"></div>
 <section><div class="row"><h2>Задания</h2><button id="add">＋ Добавить</button></div>
@@ -51,12 +51,14 @@ function render(){
   $('save').disabled = true
   $('notice').textContent = ''
   $('summary').textContent = 'Проверьте данные'
+  $('free').textContent = ''
   $('bar').value = 0
   for(const card of $('week').children) card.lastElementChild.replaceChildren()
   try { output = plan(state) }
   catch(e){ $('notice').textContent = e.message; return }
   $('save').disabled = false
   $('summary').textContent = 'В расписании ' + output.scheduled + ' из ' + output.total + ' ч'
+  $('free').textContent = 'Свободно за неделю ' + output.free + ' ч'
   $('bar').max = output.total || 1
   $('bar').value = output.scheduled
   for(const t of output.tasks.filter(t => t.missing)){

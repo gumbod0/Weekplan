@@ -21,6 +21,7 @@ test('Демо — поздние часы не закрывают ранний 
   const result = plan(sample)
   assert.equal(result.scheduled,12)
   assert.equal(result.missing,1)
+  assert.equal(result.free,2)
   assert.equal(result.tasks[0].name,'Дискретная математика')
 })
 test('Срочное задание идёт первым и может закончиться в день сдачи',()=>{
@@ -38,6 +39,12 @@ test('Високосный год и пустая неделя',()=>{
   assert.equal(result.days[1].date,'2028-02-29')
   assert.equal(result.days[2].date,'2028-03-01')
   assert.equal(result.total,0)
+  assert.equal(result.free,7)
+})
+test('Если все часы заняты, остаток равен нулю даже при дефиците',()=>{
+  const result=plan({...base,tasks:[task('А',7,8)]})
+  assert.equal(result.free,0)
+  assert.equal(result.missing,1)
 })
 test('Ошибки при неверной дате, длительности или сроке',()=>{
   for(const patch of [{start:'2027-02-29'},{hours:[1]}, {hours:Array(7).fill(-1)},
@@ -62,6 +69,7 @@ test('128 вариантов доступности — баланс време�
       assert.equal(sum+day.free,input.hours[i])
     })
     for(const t of result.tasks) assert.equal(used[t.id]+t.missing,input.tasks[t.id].hours)
+    assert.equal(result.scheduled + result.free, input.hours.reduce((a,b)=>a+b,0))
     assert.deepEqual(input,copy)
   }
 })

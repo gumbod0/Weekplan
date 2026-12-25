@@ -36,5 +36,6 @@ export function plan({start, hours, tasks}) {
   }
   const total = queue.reduce((sum,t) => sum + t.hours, 0)
   const missing = queue.reduce((sum,t) => sum + t.missing, 0)
-  return {days, tasks: queue, total, scheduled: total - missing, missing}
+  const free = days.reduce((sum, day) => sum + day.free, 0)
+  return {days, tasks: queue, total, scheduled: total - missing, missing, free}
 }
