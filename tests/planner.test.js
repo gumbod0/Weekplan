@@ -1,18 +1,10 @@
+import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import {plan, parsePlan} from '../src/planner.js'
 
-const sample = {
-  "start": "2027-01-11",
-  "hours": [2, 1, 3, 2, 2, 4, 0],
-  "tasks": [
-    {"name":"Дискретная математика", "due":2, "hours":4},
-    {"name":"Отчёт по физике", "due":4, "hours":3},
-    {"name":"Практика по Git", "due":5, "hours":2},
-    {"name":"Презентация проекта", "due":7, "hours":4}
-  ]
-}
+const sample = JSON.parse(readFileSync(new URL('../data/week.json', import.meta.url), 'utf8'))
 
 const task = (name,due,hours) => ({name,due,hours})
 const base = {start:'2028-02-28', hours:[1,2,0,1,1,1,1], tasks:[]}
@@ -80,12 +72,47 @@ test('Каждая дата недели должна иметь четырёх�
   for(const start of ['0000-01-01','9999-12-26',''])
     assert.throws(()=>plan({...base,start}),{field:'start'})
 })
+test('Смена года и високосные столетия не сдвигают календарь',()=>{
+  for(const [start,next] of [
+    ['2027-12-31','2028-01-01'],
+    ['2000-02-28','2000-02-29'],
+    ['2100-02-28','2100-03-01']
+  ]) assert.equal(plan({...base,start}).days[1].date,next)
+  assert.throws(()=>plan({...base,start:'2100-02-29'}),{field:'start'})
+})
+test('168 часов заполняют неделю ровно по 24 часа в день',()=>{
+  const input={...base,hours:Array(7).fill(24),tasks:[task('А',7,168)]}
+  const result=plan(parsePlan(JSON.stringify({input})))
+  assert.deepEqual(result.days.map(d=>d.blocks.map(b=>b.hours)),Array.from({length:7},()=>[24]))
+  assert.equal(result.scheduled,168)
+  assert.equal(result.missing,0)
+  assert.equal(result.free,0)
+})
+test('Импорт отклоняет превышение лимитов и числа в виде строк',()=>{
+  for(const [patch,field] of [
+    [{hours:[0,0,0,0,0,0,25]},'day-6'],
+    [{hours:['0',0,0,0,0,0,0]},'day-0'],
+    [{tasks:[task('А',7,169)]},'hours-0'],
+    [{tasks:[task('А','7',1)]},'due-0'],
+    [{tasks:[task('А',1,'1')]},'hours-0']
+  ]) assert.throws(()=>parsePlan(JSON.stringify({input:{...base,...patch}})),{field})
+})
 test('128 вариантов доступности — баланс времени, сроки и сохранность входа',()=>{
   for(let mask=0;mask<128;mask++){
     const input={...base,hours:base.hours.map((_,i)=>mask>>i&1),
       tasks:[task('А',6,3),task('Б',3,2),task('В',7,1)]}
     const copy=structuredClone(input)
     const result=plan(input)
+    // К каждому сроку считаем всю требуемую работу и весь доступный ресурс.
+    // Поздние часы не могут уменьшить уже возникшую нехватку.
+    let available=0, minimumMissing=0
+    input.hours.forEach((hours,i)=>{
+      available+=hours
+      const required=input.tasks.filter(t=>t.due<=i+1).reduce((sum,t)=>sum+t.hours,0)
+      minimumMissing=Math.max(minimumMissing,required-available)
+    })
+    assert.equal(result.missing,minimumMissing,'Лимиты по дням: '+input.hours.join(', '))
+    assert.equal(result.scheduled,input.tasks.reduce((sum,t)=>sum+t.hours,0)-minimumMissing)
     const used=[0,0,0]
     result.days.forEach((day,i)=>{
       let sum=0
