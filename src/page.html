@@ -19,11 +19,32 @@ main{display:grid;grid-template-columns:1fr auto;align-items:center;gap:16px}pro
 #load,.task button,header button{background:transparent;color:#bec8d8;padding:6px}
 footer{margin:24px 0;font-size:13px} @media(max-width:900px){#week{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}
 @media(max-width:560px){.task{grid-template-columns:1fr 66px 40px}.task input:first-child{grid-column:1/-1}main{display:block}}
+.print-only{display:none}
+#print:disabled{opacity:.5;cursor:default}
+@page{margin:14mm}
+@media print{
+  body{max-width:none;padding:0;background:white;color:black;font:11pt/1.35 sans-serif}
+  header,main>.row,progress,#importStatus,section,footer,article input,article>small{display:none}
+  main,#week,.print-only{display:block}
+  h1{font-size:18pt;letter-spacing:normal;margin:0 0 3mm}
+  #period{font-size:12pt;font-weight:normal}
+  b,small,#notice{color:black}
+  #notice:not(:empty){border-left:2pt solid;padding-left:3mm}
+  #week{margin-top:4mm}
+  article{background:white;border:0;border-top:1px solid #999;border-radius:0;
+    padding:2.5mm 0;font-size:inherit;break-inside:avoid}
+  article>b{float:left;width:30mm}
+  article>div{margin-left:32mm;overflow-wrap:anywhere}
+  article p{margin:0 0 1mm;padding:0;border:0;break-inside:avoid}
+  article small{font-size:10pt;color:#444}
+  article .print-only{font-weight:bold;margin:1mm 0 0}
+}
 </style>
 <header><b>◩　WEEKPLAN</b><label>Начало недели　<input type="date" id="start" min="0001-01-01" max="9999-12-25"></label><button id="reset">Вернуть пример</button></header>
-<h1>Учебная неделя</h1>
+<h1>Учебная неделя<span class="print-only" id="period"></span></h1>
 <main><div><div class="row" aria-live="polite"><strong id="summary"></strong><b id="free"></b></div><progress id="bar"></progress></div><div class="row">
 <button id="load">Открыть JSON</button><input id="file" type="file" accept=".json,application/json" hidden>
+<button id="print" disabled>Печать</button>
 <button id="save">Скачать план ↓</button></div></main>
 <div id="importStatus" role="status"></div>
 <p id="notice" role="status"></p>
@@ -61,6 +82,8 @@ function render(){
     previous.removeAttribute('aria-invalid')
     previous.removeAttribute('aria-describedby')
   }
+  $('print').disabled = true
+  $('period').textContent = ''
   $('save').disabled = true
   $('notice').textContent = ''
   $('summary').textContent = 'Проверьте данные'
@@ -78,6 +101,8 @@ function render(){
     }
     return
   }
+  $('print').disabled = false
+  $('period').textContent = output.days[0].date + ' — ' + output.days[6].date
   $('save').disabled = false
   $('summary').textContent = 'В расписании ' + output.scheduled + ' из ' + output.total + ' ч'
   $('free').textContent = 'Свободно за неделю ' + output.free + ' ч'
@@ -101,6 +126,13 @@ function render(){
     free.textContent = day.capacity ? 'Осталось ' + day.free + ' ч' : 'Выходной'
     list.append(free)
   })
+  // Срок сдачи может приходиться на выходной или день без запланированных работ.
+  for(const task of output.tasks){
+    const due = document.createElement('p')
+    due.className = 'print-only'
+    due.textContent = 'Сдать: ' + task.name
+    $('week').children[task.due-1].lastElementChild.append(due)
+  }
 }
 function rows(){
   $('tasks').replaceChildren()
@@ -172,6 +204,7 @@ $('file').onchange=async()=>{
   status.textContent = 'План загружен. Расписание пересчитано.'
 }
 $('start').oninput=e=>{state.start=e.target.value;updateDates();render()}
+$('print').onclick=()=>{ if(output) window.print() }
 $('save').onclick=()=>{
   if(!output) return
   const text=JSON.stringify({input:state,output,revision:seed.revision},null,2)
