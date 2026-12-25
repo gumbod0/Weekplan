@@ -14,7 +14,7 @@ button{cursor:pointer;background:#86e5bc;color:#10271f;font-weight:600;padding:8
 article input{width:100%;margin:8px 0}article p{border-left:3px solid var(--tone);padding-left:7px;overflow-wrap:anywhere}
 main{display:grid;grid-template-columns:1fr auto;align-items:center;gap:16px}progress{width:100%;height:13px;accent-color:#86e5bc}
 #notice{color:#ffbf87;overflow-wrap:anywhere}#notice:empty{display:none}
-.task{display:grid;grid-template-columns:1fr 115px 80px 42px;gap:8px;margin-top:10px}
+.task{display:grid;grid-template-columns:1fr 155px 80px 42px;gap:8px;margin-top:10px}
 .task button,header button{background:transparent;color:#bec8d8;padding:6px}
 footer{margin:24px 0;font-size:13px} @media(max-width:900px){#week{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}
 @media(max-width:560px){.task{grid-template-columns:1fr 66px 40px}.task input:first-child{grid-column:1/-1}main{display:block}}
@@ -34,6 +34,19 @@ const seed = /*SEED*/
 const $ = id => document.getElementById(id)
 const colors = ['#93b7ff','#f4ac88','#c8a4ff','#86e5bc']
 let state, output
+const dayFormat = new Intl.DateTimeFormat('ru', {
+  weekday:'short', day:'numeric', month:'short', timeZone:'UTC'
+})
+function updateDates(){
+  // Сроки остаются номерами дней даже при незаполненных полях задания.
+  const dates = weekDates(state.start)
+  const selects = $('tasks').querySelectorAll('select')
+  for(const [i,card] of Array.from($('week').children).entries()){
+    const label = dates[i] ? dayFormat.format(new Date(dates[i])) : 'День ' + (i+1)
+    card.firstElementChild.textContent = label
+    for(const select of selects) select.options[i].text = label
+  }
+}
 function render(){
   $('save').disabled = true
   $('notice').textContent = ''
@@ -53,9 +66,6 @@ function render(){
   }
   output.days.forEach((day,i)=>{
     const card = $('week').children[i]
-    const date = new Date(day.date)
-    const label = date.toLocaleDateString('ru',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})
-    card.firstElementChild.textContent = label
     const list = card.lastElementChild
     for(const block of day.blocks){
       const p = document.createElement('p')
@@ -83,6 +93,7 @@ function rows(){
     remove.onclick=()=>{state.tasks.splice(i,1);rows()}
     $('tasks').append(row)
   })
+  updateDates()
   render()
 }
 function reset(){
@@ -106,7 +117,7 @@ $('add').onclick=()=>{
   $('tasks').lastElementChild.firstElementChild.select()
 }
 $('reset').onclick=reset
-$('start').oninput=e=>{state.start=e.target.value;render()}
+$('start').oninput=e=>{state.start=e.target.value;updateDates();render()}
 $('save').onclick=()=>{
   const text=JSON.stringify({input:state,output,revision:seed.revision},null,2)
   const a=document.createElement('a')

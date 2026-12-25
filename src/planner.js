@@ -1,13 +1,20 @@
-export function plan({start, hours, tasks}) {
+function weekDates(start) {
   const first = new Date(start + 'T00:00:00Z')
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !Number.isFinite(+first) ||
-      first.toISOString().slice(0, 10) !== start) throw Error('Проверьте начальную дату')
+      first.toISOString().slice(0, 10) !== start) return []
+  return Array.from({length: 7}, (_, i) =>
+    new Date(+first + i * 86400000).toISOString().slice(0, 10))
+}
+
+export function plan({start, hours, tasks}) {
+  const dates = weekDates(start)
+  if (!dates.length) throw Error('Проверьте начальную дату')
   const within = (n, min, max) => Number.isInteger(n) && n >= min && n <= max
   if (!Array.isArray(hours) || hours.length !== 7 || hours.some(h => !within(h, 0, 24)))
     throw Error('Укажите от 0 до 24 целых часов на каждый из семи дней')
   if (!Array.isArray(tasks)) throw Error('Нужен список задач')
   const days = hours.map((capacity, i) => ({
-    date: new Date(+first + i * 86400000).toISOString().slice(0, 10),
+    date: dates[i],
     capacity, free: capacity, blocks: []
   }))
   const queue = tasks.map(({name, due, hours}, id) => {
