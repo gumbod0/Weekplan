@@ -51,6 +51,20 @@ test('Ошибки при неверной дате, длительности и
     {tasks:[task(' ',1,2)]},{tasks:[task('А',8,2)]},{tasks:[task('А',2,0.5)]}])
     assert.throws(()=>plan({...base,...patch}),/дату|часов|Задача/)
 })
+test('Ошибка указывает на конкретное поле в порядке ввода',()=>{
+  const first = task('А',7,1)
+  for(const [patch,field,message] of [
+    [{hours:[1,2,NaN,0,0,0,0]},'day-2',/День 3.*0 до 24/],
+    [{tasks:[first,task(' ',1,2)]},'name-1',/№2.*название/],
+    [{tasks:[first,task('Б',0,2)]},'due-1',/№2.*день сдачи/],
+    [{tasks:[first,task('Б',1,1.5)]},'hours-1',/№2.*1 до 168/]
+  ]) assert.throws(()=>plan({...base,...patch}),{field,message})
+})
+test('Каждая дата недели должна иметь четырёхзначный год',()=>{
+  assert.equal(plan({...base,start:'9999-12-25'}).days[6].date,'9999-12-31')
+  for(const start of ['0000-01-01','9999-12-26',''])
+    assert.throws(()=>plan({...base,start}),{field:'start'})
+})
 test('128 вариантов доступности — баланс времени, сроки и сохранность входа',()=>{
   for(let mask=0;mask<128;mask++){
     const input={...base,hours:base.hours.map((_,i)=>mask>>i&1),
