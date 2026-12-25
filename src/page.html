@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weekplan · Учебная неделя</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1180px;padding:32px 4%;background:#10141c;color:#f6f7fa;font:16px/1.5 system-ui}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+b{color:#86e5bc}small,label,footer{color:#a6b2c5}h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.05em;margin:28px 0 12px}
+h2{font-size:20px;margin:0}section,article{background:#1b2230;border:1px solid #30394a;border-radius:16px;padding:18px}
+section{margin-top:22px}input,select,button{font:inherit;color:inherit;background:#101620;border:1px solid #3c4659;border-radius:9px;padding:8px;min-width:0;color-scheme:dark}
+button{cursor:pointer;background:#86e5bc;color:#10271f;font-weight:600;padding:8px 14px}button:hover{filter:brightness(1.13)}
+#week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:18px}article{min-width:0;padding:12px;font-size:14px}
+article input{width:100%;margin:8px 0}article p{border-left:3px solid var(--tone);padding-left:7px;overflow-wrap:anywhere}
+main{display:grid;grid-template-columns:1fr auto;align-items:center;gap:16px}progress{width:100%;height:13px;accent-color:#86e5bc}
+#notice{color:#ffbf87;overflow-wrap:anywhere}#notice:empty{display:none}
+.task{display:grid;grid-template-columns:1fr 115px 80px 42px;gap:8px;margin-top:10px}
+.task button,header button{background:transparent;color:#bec8d8;padding:6px}
+footer{margin:24px 0;font-size:13px} @media(max-width:900px){#week{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}
+@media(max-width:560px){.task{grid-template-columns:1fr 66px 40px}.task input:first-child{grid-column:1/-1}main{display:block}}
+</style>
+<header><b>◩　WEEKPLAN</b><label>Начало недели　<input type="date" id="start"></label><button id="reset">Вернуть пример</button></header>
+<h1>Учебная неделя</h1>
+<main><div><strong id="summary"></strong><progress id="bar"></progress></div><button id="save">Скачать план ↓</button></main>
+<p id="notice" role="status"></p>
+<div id="week"></div>
+<section><div class="row"><h2>Задания</h2><button id="add">＋ Добавить</button></div>
+<small>Укажите название, последний день сдачи и сколько часов нужно на работу. Свободные часы задаются в карточках дней.</small>
+<div id="tasks"></div></section>
+<footer id="info"></footer>
+<script>
+/*PLANNER*/
+const seed = /*SEED*/
+const $ = id => document.getElementById(id)
+const colors = ['#93b7ff','#f4ac88','#c8a4ff','#86e5bc']
+let state, output
+function render(){
+  $('save').disabled = true
+  $('notice').textContent = ''
+  $('summary').textContent = 'Проверьте данные'
+  $('bar').value = 0
+  for(const card of $('week').children) card.lastElementChild.replaceChildren()
+  try { output = plan(state) }
+  catch(e){ $('notice').textContent = e.message; return }
+  $('save').disabled = false
+  $('summary').textContent = 'В расписании ' + output.scheduled + ' из ' + output.total + ' ч'
+  $('bar').max = output.total || 1
+  $('bar').value = output.scheduled
+  for(const t of output.tasks.filter(t => t.missing)){
+    const line = document.createElement('div')
+    line.textContent = t.name + ' — не хватает ' + t.missing + ' ч к ' + output.days[t.due-1].date
+    $('notice').append(line)
+  }
+  output.days.forEach((day,i)=>{
+    const card = $('week').children[i]
+    const date = new Date(day.date)
+    const label = date.toLocaleDateString('ru',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})
+    card.firstElementChild.textContent = label
+    const list = card.lastElementChild
+    for(const block of day.blocks){
+      const p = document.createElement('p')
+      p.style.setProperty('--tone',colors[block.id%colors.length])
+      p.textContent = block.name + ' · ' + block.hours + ' ч'
+      list.append(p)
+    }
+    const free = document.createElement('small')
+    free.textContent = day.capacity ? 'Осталось ' + day.free + ' ч' : 'Выходной'
+    list.append(free)
+  })
+}
+function rows(){
+  $('tasks').replaceChildren()
+  state.tasks.forEach((t,i)=>{
+    const row = document.createElement('div')
+    row.className = 'task'
+    row.innerHTML = '<input aria-label="Название"><select aria-label="Сдать до"></select><input aria-label="Часы работы" type="number" min="1" max="168"><button aria-label="Удалить задание">×</button>'
+    const [name,due,hours,remove] = row.children
+    for(let d=1;d<=7;d++) due.add(new Option('День '+d,d))
+    name.value=t.name
+    due.value=t.due
+    hours.value=t.hours
+    row.oninput=()=>{Object.assign(t,{name:name.value,due:+due.value,hours:+hours.value});render()}
+    remove.onclick=()=>{state.tasks.splice(i,1);rows()}
+    $('tasks').append(row)
+  })
+  render()
+}
+function reset(){
+  state = structuredClone(seed.input)
+  $('start').value = state.start
+  $('week').replaceChildren()
+  state.hours.forEach((h,i)=>{
+    const card=document.createElement('article')
+    card.innerHTML='<b></b><input type="number" min="0" max="24"><small>часов в день</small><div></div>'
+    const field=card.querySelector('input')
+    field.setAttribute('aria-label','Свободные часы, день '+(i+1))
+    field.value=h
+    field.oninput=()=>{state.hours[i]=field.valueAsNumber;render()}
+    $('week').append(card)
+  })
+  rows()
+}
+$('add').onclick=()=>{
+  state.tasks.push({name:'Новая задача',due:7,hours:1})
+  rows()
+  $('tasks').lastElementChild.firstElementChild.select()
+}
+$('reset').onclick=reset
+$('start').oninput=e=>{state.start=e.target.value;render()}
+$('save').onclick=()=>{
+  const text=JSON.stringify({input:state,output,revision:seed.revision},null,2)
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}))
+  a.download='week-'+state.start+'.json'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+$('info').textContent='Версия сборки · '+seed.revision+'　/　Изменения хранятся до перезагрузки страницы.'
+reset()
+</script>
+</html>
