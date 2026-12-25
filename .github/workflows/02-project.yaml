@@ -1,0 +1,28 @@
+name: Weekplan Project CI
+on:
+  push:
+    branches: [master, main]
+  workflow_dispatch:
+
+jobs:
+  schedule:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Распределить задания из data/week.json и создать автономную страницу
+        run: |
+          set -e
+          export REVISION="$(git rev-parse HEAD)"
+          node scripts/build.js data/week.json
+          node scripts/verify.js data/week.json
+      - name: Опубликовать расписание и исходные данные
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekplan
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
